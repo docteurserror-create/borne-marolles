@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Accueil · Arrivées du jour</title>
+<meta name="theme-color" content="#1f6f6b">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest-accueil.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Accueil Marolles">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="tooth" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3c-2.5 0-4 2-4 4.5 0 3 1.5 4.5 2 7.5.4 2.6.8 6 2.5 6s1.8-3 2.5-5c.4-1.2 1-1.5 2-1.5s1.6.3 2 1.5c.7 2 .8 5 2.5 5s2.1-3.4 2.5-6c.5-3 2-4.5 2-7.5C21 5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3z"/></svg></span>
+      <span>Accueil · Marolles</span>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="ghost" id="sound" hidden>🔔 Son activé</button>
+      <button class="ghost" id="logout" hidden>Se déconnecter</button>
+    </div>
+  </header>
+  <div class="status" id="status" role="status"></div>
+  <main id="main"></main>
+</div>
+<script src="config.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const P = Object.fromEntries(BORNE.PRATICIENS.map(p=>[p.id,p]));
+const setStatus = (m, err) => { const s=$("#status"); s.textContent=m||""; s.className="status"+(err?" err":""); };
+const hhmm = t => new Date(t).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+const mins = t => Math.max(0, Math.floor((Date.now()-new Date(t))/60000));
+let code = null; try { code = localStorage.getItem("borne-code"); } catch(e){}
+let arrivals = [], seen = null, filter = "ALL", poll = null, soundOn = true, actx = null;
+try { soundOn = localStorage.getItem("borne-son") !== "off"; } catch(e){}
+
+function beep(){
+  if(!soundOn) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    [0,0.18].forEach((d,i)=>{ const o=actx.createOscillator(), g=actx.createGain();
+      o.frequency.value = i? 880 : 660; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, actx.currentTime+d); g.gain.exponentialRampToValueAtTime(0.25, actx.currentTime+d+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime+d+0.16); o.start(actx.currentTime+d); o.stop(actx.currentTime+d+0.18); });
+  }catch(e){}
+}
+
+function showLogin(msg){
+  clearInterval(poll); $("#logout").hidden=true; $("#sound").hidden=true;
+  $("#main").innerHTML = `<section class="login"><div class="card">
+    <h1>Écran de l'accueil</h1><p class="date" style="margin-bottom:20px">Entrez le code du cabinet pour voir les arrivées.</p>
+    <div class="field"><label for="code">Code</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    <button class="cta" id="go">Ouvrir</button></div></section>`;
+  if(msg) setStatus(msg, true);
+  const go = async () => {
+    const c = $("#code").value.trim().toUpperCase(); if(!c) return;
+    $("#go").disabled = true;
+    try{
+      const ok = await rpc("verifier_code", {p_code:c});
+      if(ok){ code=c; try{ localStorage.setItem("borne-code", c); }catch(e){} setStatus(""); start(); }
+      else { $("#go").disabled=false; setStatus("Code incorrect.", true); }
+    }catch(e){ $("#go").disabled=false; setStatus("Connexion impossible, vérifiez internet.", true); }
+  };
+  $("#go").addEventListener("click", go);
+  $("#code").addEventListener("keydown", e=>{ if(e.key==="Enter") go(); });
+}
+
+async function load(){
+  try{
+    const ok = await rpc("verifier_code", {p_code:code});
+    if(!ok){ code=null; try{ localStorage.removeItem("borne-code"); }catch(e){} return showLogin("Le code a changé, entrez le nouveau code."); }
+    const rows = await rpc("liste_arrivees", {p_code:code}) || [];
+    const fresh = seen && rows.some(r=>!seen.has(r.id) && r.etat==="attente");
+    arrivals = rows;
+    render(seen ? new Set(rows.filter(r=>!seen.has(r.id)).map(r=>r.id)) : new Set());
+    seen = new Set(rows.map(r=>r.id));
+    if(fresh) beep();
+    setStatus("");
+  }catch(e){ setStatus("Connexion perdue, nouvel essai dans quelques secondes…", true); }
+}
+
+function start(){
+  $("#logout").hidden=false; $("#sound").hidden=false; updSound();
+  seen = null; load(); clearInterval(poll); poll = setInterval(load, 5000);
+}
+
+function render(newIds){
+  if(document.activeElement && document.activeElement.tagName==="INPUT") return;
+  const list = arrivals.filter(a=> filter==="ALL" || a.praticien===filter);
+  const waiting = list.filter(a=>a.etat==="attente").sort((a,b)=>new Date(a.arrivee)-new Date(b.arrivee));
+  const done = list.filter(a=>a.etat==="pris").sort((a,b)=>new Date(b.pris||0)-new Date(a.pris||0));
+  const avg = waiting.length ? Math.round(waiting.reduce((s,a)=>s+mins(a.arrivee),0)/waiting.length) : 0;
+  const d = new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+  const card = (a, w) => { const p=P[a.praticien]||{nom:a.praticien,c:"#888"}; const m=mins(a.arrivee);
+    return `<div class="item${newIds.has(a.id)?" new":""}" style="--c:${p.c}" data-id="${esc(a.id)}">
+      <div class="who"><div class="name">${esc(a.nom)} ${esc(a.prenom)}</div>
+      <div class="meta"><span>${esc(p.nom)}</span><span>arrivé(e) à ${hhmm(a.arrivee)}</span>${a.premiere?'<span class="tag">1re visite · carte Vitale</span>':""}</div></div>
+      ${w?`<span class="wait${m>=20?" long":""}">${m} min</span><button class="act primary" data-act="pris">Pris en charge</button>`:`<button class="act" data-act="attente">Annuler</button>`}</div>`; };
+  $("#main").innerHTML = `<section class="desk">
+    <div class="deskhead"><div><h1>Arrivées du jour</h1><div class="date">${esc(d)}</div></div>
+      <div class="filters" id="filters"><button class="chip" data-f="ALL" aria-pressed="${filter==="ALL"}">Tous</button>
+      ${BORNE.PRATICIENS.map(p=>`<button class="chip" data-f="${p.id}" aria-pressed="${filter===p.id}"><span class="dot" style="background:${p.c}"></span>${esc(p.nom.replace("Dr ",""))}</button>`).join("")}</div></div>
+    <div class="kpis"><div class="kpi"><b>${waiting.length}</b><span>en salle d'attente</span></div>
+      <div class="kpi"><b>${avg} min</b><span>attente moyenne</span></div><div class="kpi"><b>${done.length}</b><span>pris en charge</span></div></div>
+    <div class="cols"><div class="col"><h2>En salle d'attente</h2><div class="list">${waiting.length?waiting.map(a=>card(a,true)).join(""):'<div class="empty">Personne en attente.</div>'}</div></div>
+      <div class="col"><h2>Pris en charge</h2><div class="list">${done.length?done.map(a=>card(a,false)).join(""):'<div class="empty">Rien pour l\'instant.</div>'}</div></div></div>
+    <div class="foot"><span>Mise à jour toutes les 5 secondes · la liste s'efface chaque nuit.</span><button class="linkbtn" id="purge">Vider la liste maintenant</button></div>
+  </section>`;
+  $("#filters").addEventListener("click", e=>{ const b=e.target.closest(".chip"); if(!b) return; filter=b.dataset.f; render(new Set()); });
+  document.querySelectorAll(".item").forEach(el=>el.addEventListener("click", async e=>{
+    const b=e.target.closest(".act"); if(!b) return; b.disabled=true;
+    try{ await rpc("maj_arrivee", {p_code:code, p_id:el.dataset.id, p_etat:b.dataset.act}); await load(); }
+    catch(err){ b.disabled=false; setStatus("Modification impossible pour le moment.", true); }
+  }));
+  $("#purge").addEventListener("click", async ()=>{
+    if(!confirm("Effacer toutes les arrivées du jour ?")) return;
+    try{ await rpc("vider_liste", {p_code:code}); await load(); }catch(e){ setStatus("Suppression impossible.", true); }
+  });
+}
+
+function updSound(){ $("#sound").textContent = soundOn ? "🔔 Son activé" : "🔕 Son coupé"; }
+$("#sound").addEventListener("click", ()=>{ soundOn=!soundOn; try{ localStorage.setItem("borne-son", soundOn?"on":"off"); }catch(e){} updSound(); if(soundOn) beep(); });
+$("#logout").addEventListener("click", ()=>{ code=null; try{ localStorage.removeItem("borne-code"); }catch(e){} showLogin(); });
+
+code ? start() : showLogin();
+</script>
+</body>
+</html>
