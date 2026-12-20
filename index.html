@@ -30,6 +30,7 @@
     <h2>Réservé à l'équipe</h2>
     <p>Code du cabinet pour quitter la borne</p>
     <div class="pin" id="pin"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <p class="staffmsg" id="staffmsg"></p>
     <div class="pad" id="pad"></div>
   </div>
 </div>
@@ -112,7 +113,7 @@ async function submit(){
 }
 // Menu caché de l'équipe (application tablette uniquement) : 5 appuis rapides sur le logo.
 let taps=[], code="";
-function staffOpen(){ code=""; drawPin(); $("#staff").hidden=false; clearTimeout(idleTimer); }
+function staffOpen(){ code=""; drawPin(); $("#staffmsg").textContent=""; $("#staff").hidden=false; clearTimeout(idleTimer); }
 function staffClose(){ $("#staff").hidden=true; code=""; idle(); }
 function drawPin(err){ document.querySelectorAll("#pin i").forEach((d,i)=>d.className=i<code.length?"on":""); $("#pin").classList.toggle("err",!!err); }
 $("#pad").innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join("")+`<button data-k="x" class="sm">Annuler</button><button data-k="0">0</button><button data-k="del" class="sm">Effacer</button>`;
@@ -123,15 +124,21 @@ $("#pad").addEventListener("click", e=>{
   if(code.length>=6) return;
   code+=k; drawPin();
   if(code.length===6){
-    const ok = window.BorneApp && window.BorneApp.quitter(code);
-    if(ok){ staffClose(); } else { drawPin(true); setTimeout(()=>{ code=""; drawPin(); }, 700); }
+    if(!window.BorneApp){ $("#staffmsg").textContent="Application à mettre à jour (version 2 requise)."; code=""; return drawPin(true); }
+    const ok = window.BorneApp.quitter(code);
+    if(ok){ staffClose(); } else { $("#staffmsg").textContent="Code incorrect"; drawPin(true); setTimeout(()=>{ code=""; drawPin(); $("#staffmsg").textContent=""; }, 1200); }
   }
 });
-document.addEventListener("click", e=>{
-  if(!e.target.closest(".logo") || !window.BorneApp) return;
-  const t=Date.now(); taps=taps.filter(x=>t-x<3000); taps.push(t);
+// Zone secrète : le logo (et le coin en haut à gauche). Réagit dès que le doigt touche l'écran.
+function secretTap(e){
+  const pt = e.touches ? e.touches[0] : e;
+  const onLogo = e.target.closest && e.target.closest(".logo");
+  const corner = pt && pt.clientX < 140 && pt.clientY < 140;
+  if(!onLogo && !corner) return;
+  const t=Date.now(); taps=taps.filter(x=>t-x<4000); taps.push(t);
   if(taps.length>=5){ taps=[]; staffOpen(); }
-});
+}
+document.addEventListener(window.PointerEvent ? "pointerdown" : "touchstart", secretTap, {passive:true});
 render();
 </script>
 </body>

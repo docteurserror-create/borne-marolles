@@ -1,5 +1,5 @@
 // Garde l'interface en cache ; les données patients ne sont jamais mises en cache.
-const CACHE = "borne-v2";
+const CACHE = "borne-v3";
 const SHELL = ["./", "index.html", "accueil.html", "style.css", "config.js", "icons/icon-192.png", "icons/icon-512.png", "assets/logo.png", "assets/urbanist-latin-600-normal.woff2", "assets/urbanist-latin-800-normal.woff2"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
