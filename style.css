@@ -95,6 +95,25 @@ body.borne{background:linear-gradient(160deg,#f7fafc 0%,#eaf2f6 55%,#dfeaf0 100%
 @keyframes drain{from{width:100%}to{width:0}}
 @keyframes shine{0%,55%{left:-60%}100%{left:130%}}
 
+.doc[data-id="NSP"]{grid-column:1/-1;min-height:60px;border-style:dashed}
+.doc[data-id="NSP"] .ini{font-size:20px;color:var(--navy);background:var(--sky-2)}
+.doc[data-id="NSP"][aria-pressed="true"]{border-style:solid}
+.staff{position:fixed;inset:0;z-index:10;background:rgba(30,45,63,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px}
+.staff[hidden]{display:none}
+.staffbox{background:#fff;border-radius:28px;padding:28px;width:min(360px,100%);text-align:center;box-shadow:0 30px 80px -20px rgba(0,0,0,.4)}
+.staffbox h2{margin:0;color:var(--navy);font-size:22px;font-weight:800}
+.staffbox p{margin:6px 0 18px;color:var(--muted);font-size:15px}
+.pin{display:flex;justify-content:center;gap:12px;margin-bottom:20px}
+.pin i{width:14px;height:14px;border-radius:50%;border:2px solid var(--sky)}
+.pin i.on{background:var(--navy);border-color:var(--navy)}
+.pin.err{animation:shake .4s}
+.pin.err i{border-color:var(--warn);background:var(--warn)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pad button{border:0;background:var(--sky-3);border-radius:16px;height:62px;font-size:24px;font-weight:700;color:var(--navy)}
+.pad button:active{background:var(--sky-2)}
+.pad button.sm{font-size:14px;font-weight:600;background:transparent}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+
 /* Tablette en portrait / petits écrans */
 @media (max-width:900px), (orientation:portrait){
   .kiosk{grid-template-columns:1fr;align-content:center;gap:28px;max-width:760px}

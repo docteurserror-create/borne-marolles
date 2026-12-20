@@ -7,7 +7,7 @@ Borne d'arrivée des patients (tablette) et écran de suivi pour l'accueil. Sans
 - **Application Android** : onglet *Releases* de ce dépôt → `Borne-Marolles.apk`
 
 ## Fonctionnement
-- Le patient tape prénom + nom, choisit son praticien, indique s'il s'agit d'une première visite.
+- Le patient tape prénom + nom, choisit son praticien (ou « Je ne sais pas »), indique s'il s'agit d'une première visite.
 - La borne ne peut qu'**ajouter** une arrivée : elle ne lit jamais la liste.
 - L'accueil voit les arrivées en direct (mise à jour toutes les 5 s, bip à chaque nouvelle arrivée), avec le code du cabinet.
 - Les arrivées sont **effacées chaque nuit** (aucun historique conservé).
@@ -22,3 +22,9 @@ Borne d'arrivée des patients (tablette) et écran de suivi pour l'accueil. Sans
 
 ## Modifier les praticiens
 Liste dans `config.js` (et la contrainte `praticien` de la table `arrivees` côté base).
+
+## Mode borne (application Android v2)
+- **Démarrage direct** : *Paramètres → Applications → Application par défaut → Écran d'accueil* → choisir **Borne Marolles**.
+- **Écran toujours allumé** et épinglage automatique au lancement.
+- **Sortie réservée à l'équipe** : 5 appuis rapides sur le logo, puis le code du cabinet (6 chiffres).
+- Conseillé : *Paramètres → Sécurité → Épinglage d'application → Demander le code PIN avant de retirer l'épinglage*.

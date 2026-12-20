@@ -2,6 +2,6 @@
 <resources>
     <style name="BorneTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
-        <item name="android:statusBarColor">#1f6f6b</item>
+        <item name="android:statusBarColor">#385171</item>
     </style>
 </resources>
